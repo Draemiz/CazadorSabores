@@ -25,6 +25,17 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Permite que Cazador de Sabores use la cámara para fotografiar tus platos.",
+          "photosPermission": "Permite que Cazador de Sabores acceda a tus fotografías.",
+          "microphonePermission": false
+        }
+      ]
+    ]
   }
 }

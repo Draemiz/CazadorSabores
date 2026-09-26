@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useSQLiteContext } from 'expo-sqlite';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import type { RootStackParamList } from '../../App';
+import type { Registro } from '../database/db';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Lista'>;
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export default function ListaScreen({ navigation }: Props) {
+  const db = useSQLiteContext();
+  const [registros, setRegistros] = useState<Registro[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargarRegistros = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const rows = await db.getAllAsync<Registro>(
+        'SELECT id, titulo, calificacion, comentarios, fotoBase64, fecha FROM registros ORDER BY id DESC',
+      );
+      setRegistros(rows);
+    } catch {
+      setError('No se pudieron cargar tus experiencias.');
+    } finally {
+      setLoading(false);
+    }
+  }, [db]);
+
+  // La lista se actualiza cada vez que se vuelve desde el formulario.
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      void cargarRegistros();
+    });
+
+    void cargarRegistros();
+    return unsubscribe;
+  }, [cargarRegistros, navigation]);
+
+  function editRegistro(item: Registro) {
+    navigation.navigate('Formulario', {
+      id: item.id,
+      tituloActual: item.titulo,
+      calificacionActual: item.calificacion,
+      comentariosActuales: item.comentarios,
+      fotoActual: item.fotoBase64,
+    });
+  }
+
+  function confirmDelete(item: Registro) {
+    Alert.alert(
+      'Eliminar experiencia',
+      `¿Quieres eliminar “${item.titulo}”?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await db.runAsync('DELETE FROM registros WHERE id = ?', item.id);
+                await cargarRegistros();
+              } catch {
+                Alert.alert('No se pudo eliminar', 'Inténtalo nuevamente.');
+              }
+            })();
+          },
+        },
+      ],
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <FlatList
+        data={registros}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={[styles.content, registros.length === 0 && styles.emptyContent]}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.eyebrow}>MI CATÁLOGO OFFLINE</Text>
+            <Text style={styles.title}>Sabores encontrados</Text>
+            <Text style={styles.subtitle}>Tus platos favoritos, guardados en este teléfono.</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            {loading ? (
+              <ActivityIndicator size="large" color="#A63C12" />
+            ) : (
+              <>
+                <Ionicons name={error ? 'alert-circle-outline' : 'restaurant-outline'} size={54} color="#C56A3A" />
+                <Text style={styles.emptyTitle}>{error ?? 'Aún no has guardado ningún sabor'}</Text>
+                <Text style={styles.emptyText}>{error ? 'Vuelve a abrir la pantalla para intentarlo.' : 'Pulsa + para registrar tu primera experiencia.'}</Text>
+              </>
+            )}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <Image
+              accessibilityLabel={`Fotografía de ${item.titulo}`}
+              source={{ uri: `data:image/jpeg;base64,${item.fotoBase64}` }}
+              style={styles.photo}
+            />
+            <View style={styles.cardBody}>
+              <View style={styles.cardHeading}>
+                <Text style={styles.cardTitle} numberOfLines={2}>{item.titulo}</Text>
+                <Text style={styles.rating}>{'★'.repeat(item.calificacion)}</Text>
+              </View>
+              <Text style={styles.comments}>{item.comentarios}</Text>
+              <Text style={styles.date}>{formatDate(item.fecha)}</Text>
+              <View style={styles.actions}>
+                <Pressable
+                  style={styles.iconButton}
+                  onPress={() => editRegistro(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Editar ${item.titulo}`}
+                >
+                  <Ionicons name="pencil-outline" size={24} color="#A63C12" />
+                </Pressable>
+                <Pressable
+                  style={[styles.iconButton, styles.deleteButton]}
+                  onPress={() => confirmDelete(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Eliminar ${item.titulo}`}
+                >
+                  <Ionicons name="trash-outline" size={24} color="#B42318" />
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        )}
+      />
+
+      <Pressable
+        style={styles.fab}
+        onPress={() => navigation.navigate('Formulario')}
+        accessibilityRole="button"
+        accessibilityLabel="Registrar un nuevo sabor"
+      >
+        <Ionicons name="add" size={34} color="#FFFFFF" />
+      </Pressable>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFF7ED' },
+  content: { padding: 20, paddingBottom: 110 },
+  emptyContent: { flexGrow: 1 },
+  header: { marginBottom: 24 },
+  eyebrow: { color: '#A63C12', fontSize: 12, fontWeight: '800', letterSpacing: 2 },
+  title: { color: '#332219', fontSize: 31, fontWeight: '900', marginTop: 7 },
+  subtitle: { color: '#756354', fontSize: 15, lineHeight: 22, marginTop: 7 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 22, marginBottom: 18, overflow: 'hidden', borderWidth: 1, borderColor: '#F0DDCB', elevation: 2, shadowColor: '#6B3017', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  photo: { width: '100%', height: 205, backgroundColor: '#F7E3CF' },
+  cardBody: { padding: 18 },
+  cardHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  cardTitle: { flex: 1, color: '#332219', fontSize: 21, fontWeight: '800' },
+  rating: { color: '#E29324', fontSize: 16, letterSpacing: 1 },
+  comments: { color: '#67564A', fontSize: 15, lineHeight: 22, marginTop: 10 },
+  date: { color: '#9B8170', fontSize: 12, marginTop: 12, textTransform: 'capitalize' },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, borderTopWidth: 1, borderTopColor: '#F1E3D6', marginTop: 16, paddingTop: 12 },
+  iconButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFEDD5', alignItems: 'center', justifyContent: 'center' },
+  deleteButton: { backgroundColor: '#FEE4E2' },
+  emptyState: { flex: 1, minHeight: 330, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
+  emptyTitle: { color: '#4A3327', fontSize: 19, fontWeight: '800', textAlign: 'center', marginTop: 14 },
+  emptyText: { color: '#817063', textAlign: 'center', lineHeight: 22, marginTop: 8 },
+  fab: { position: 'absolute', right: 22, bottom: 24, width: 64, height: 64, borderRadius: 32, backgroundColor: '#A63C12', alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#4F1E0B', shadowOpacity: 0.28, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+});

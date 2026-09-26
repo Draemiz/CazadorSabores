@@ -1,0 +1,195 @@
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform,
+  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { useSQLiteContext } from 'expo-sqlite';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../App';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Formulario'>;
+
+export default function FormularioScreen({ navigation, route }: Props) {
+  // Reemplaza useRoutines de GymPro por la conexión local de SQLite.
+  const db = useSQLiteContext();
+  const idEdicion = route.params?.id;
+  const tituloActual = route.params?.tituloActual ?? '';
+  const calificacionActual = route.params?.calificacionActual?.toString() ?? '';
+  const comentariosActuales = route.params?.comentariosActuales ?? '';
+  const fotoActual = route.params?.fotoActual ?? '';
+
+  const [titulo, setTitulo] = useState(tituloActual);
+  const [calificacion, setCalificacion] = useState(calificacionActual);
+  const [comentarios, setComentarios] = useState(comentariosActuales);
+  const [fotoBase64, setFotoBase64] = useState(fotoActual);
+  const [saving, setSaving] = useState(false);
+  const [takingPhoto, setTakingPhoto] = useState(false);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
+  const ocupado = saving || takingPhoto || pickingPhoto;
+
+  // Permite reutilizar la pantalla si cambian los parámetros de navegación.
+  useEffect(() => {
+    setTitulo(tituloActual);
+    setCalificacion(calificacionActual);
+    setComentarios(comentariosActuales);
+    setFotoBase64(fotoActual);
+  }, [idEdicion, tituloActual, calificacionActual, comentariosActuales, fotoActual]);
+
+  // Misma captura de cámara utilizada en AddRoutineScreen.
+  async function takePhoto() {
+    if (ocupado) return;
+    setTakingPhoto(true);
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permiso de cámara', 'Permite el acceso a la cámara en los ajustes de tu teléfono.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'], base64: true, quality: 0.3,
+      });
+      if (result.canceled) return;
+      const photo = result.assets[0]?.base64;
+      if (!photo) throw new Error('No se pudo obtener la fotografía.');
+      if (photo.length > 8_000_000) throw new Error('La foto es demasiado grande. Intenta tomar otra.');
+      setFotoBase64(photo);
+    } catch (error) {
+      Alert.alert('Cámara', error instanceof Error ? error.message : 'No se pudo abrir la cámara.');
+    } finally {
+      setTakingPhoto(false);
+    }
+  }
+
+  async function pickFromGallery() {
+    if (ocupado) return;
+    setPickingPhoto(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permiso de galería', 'Permite el acceso a tus fotografías en los ajustes del teléfono.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 3],
+        base64: true,
+        quality: 0.3,
+      });
+      if (result.canceled) return;
+      const photo = result.assets[0]?.base64;
+      if (!photo) throw new Error('No se pudo leer la fotografía seleccionada.');
+      if (photo.length > 8_000_000) throw new Error('La foto es demasiado grande. Elige otra imagen.');
+      setFotoBase64(photo);
+    } catch (error) {
+      Alert.alert('Galería', error instanceof Error ? error.message : 'No se pudo abrir la galería.');
+    } finally {
+      setPickingPhoto(false);
+    }
+  }
+
+  async function handleSave() {
+    if (ocupado) return;
+    if (!titulo.trim() || !calificacion.trim() || !comentarios.trim() || !fotoBase64) {
+      Alert.alert('Faltan datos', 'Completa título, calificación, comentarios y fotografía.');
+      return;
+    }
+    // Para esta adaptación usamos una escala de 1 a 5.
+    const numeroCalificacion = Number(calificacion);
+    if (!Number.isInteger(numeroCalificacion) || numeroCalificacion < 1 || numeroCalificacion > 5) {
+      Alert.alert('Calificación inválida', 'Escribe un número entero entre 1 y 5.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // Reemplaza updateRoutine y addRoutine por UPDATE e INSERT.
+      if (idEdicion != null) {
+        const resultado = await db.runAsync(
+          `UPDATE registros SET titulo = ?, calificacion = ?, comentarios = ?, fotoBase64 = ? WHERE id = ?`,
+          titulo.trim(), numeroCalificacion, comentarios.trim(), fotoBase64, idEdicion,
+        );
+        if (resultado.changes === 0) {
+          Alert.alert('Registro no encontrado', 'Este registro ya no existe. Vuelve a la lista.');
+          return;
+        }
+      } else {
+        await db.runAsync(
+          `INSERT INTO registros (titulo, calificacion, comentarios, fotoBase64, fecha) VALUES (?, ?, ?, ?, ?)`,
+          titulo.trim(), numeroCalificacion, comentarios.trim(), fotoBase64, new Date().toISOString(),
+        );
+      }
+      navigation.goBack();
+    } catch {
+      Alert.alert('No se pudo guardar', 'Tus cambios siguen en el formulario. Inténtalo nuevamente.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.eyebrow}>CAZADOR DE SABORES</Text>
+          <Text style={styles.title}>{idEdicion != null ? 'Editar experiencia' : 'Un nuevo sabor'}</Text>
+          <Text style={styles.subtitle}>Guarda la foto y los detalles de tu descubrimiento gastronómico.</Text>
+
+          <Text style={styles.label}>Título</Text>
+          <TextInput style={styles.input} accessibilityLabel="Título de la comida" value={titulo} onChangeText={setTitulo} editable={!ocupado} placeholder="Ej. Hamburguesa artesanal" placeholderTextColor="#817469" maxLength={80} />
+
+          <Text style={styles.label}>Calificación de 1 a 5</Text>
+          <TextInput style={styles.input} accessibilityLabel="Calificación de 1 a 5" value={calificacion} onChangeText={setCalificacion} editable={!ocupado} placeholder="Ej. 5" placeholderTextColor="#817469" keyboardType="number-pad" maxLength={2} />
+
+          <Text style={styles.label}>Comentarios</Text>
+          <TextInput style={[styles.input, styles.comments]} accessibilityLabel="Comentarios de la comida" value={comentarios} onChangeText={setComentarios} editable={!ocupado} placeholder="¿Qué te pareció la comida?" placeholderTextColor="#817469" multiline textAlignVertical="top" maxLength={1000} />
+
+          <Text style={styles.label}>Fotografía</Text>
+          {fotoBase64 ? (
+            <Image accessibilityLabel="Foto de la comida" source={{ uri: `data:image/jpeg;base64,${fotoBase64}` }} style={styles.photo} />
+          ) : <Text style={styles.subtitle}>Toma una foto o elige una imagen de tu galería.</Text>}
+
+          <View style={styles.photoActions}>
+            <Pressable style={[styles.photoButton, ocupado && styles.disabled]} disabled={ocupado} onPress={takePhoto} accessibilityRole="button" accessibilityLabel="Tomar fotografía con la cámara">
+              {takingPhoto ? <ActivityIndicator color="#A63C12" /> : <>
+                <Ionicons name="camera-outline" size={27} color="#A63C12" />
+                <Text style={styles.photoButtonText}>Cámara</Text>
+              </>}
+            </Pressable>
+            <Pressable style={[styles.photoButton, ocupado && styles.disabled]} disabled={ocupado} onPress={pickFromGallery} accessibilityRole="button" accessibilityLabel="Elegir fotografía de la galería">
+              {pickingPhoto ? <ActivityIndicator color="#A63C12" /> : <>
+                <Ionicons name="images-outline" size={27} color="#A63C12" />
+                <Text style={styles.photoButtonText}>Galería</Text>
+              </>}
+            </Pressable>
+          </View>
+
+          <Pressable style={[styles.button, ocupado && styles.disabled]} disabled={ocupado} onPress={handleSave} accessibilityRole="button" accessibilityLabel={idEdicion != null ? 'Guardar cambios' : 'Guardar registro'}>
+            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="save-outline" size={28} color="#FFFFFF" />}
+          </Pressable>
+          {saving && <Text style={styles.subtitle} accessibilityLiveRegion="polite">Guardando…</Text>}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFF7ED' },
+  content: { padding: 24, paddingBottom: 40 },
+  eyebrow: { color: '#A63C12', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
+  title: { color: '#332219', fontSize: 30, fontWeight: '800' },
+  subtitle: { color: '#756354', marginTop: 8, marginBottom: 16, lineHeight: 22 },
+  label: { color: '#332219', fontWeight: '700', marginBottom: 8, marginTop: 16 },
+  input: { backgroundColor: '#FFFFFF', color: '#332219', borderRadius: 15, padding: 16, fontSize: 16, borderWidth: 1, borderColor: '#E8D5C3' },
+  comments: { minHeight: 120 },
+  photo: { width: '100%', height: 220, borderRadius: 18 },
+  photoActions: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  photoButton: { flex: 1, minHeight: 76, backgroundColor: '#FFEDD5', padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  photoButtonText: { color: '#A63C12', fontWeight: '700' },
+  button: { backgroundColor: '#A63C12', padding: 18, borderRadius: 16, alignItems: 'center', marginTop: 28 },
+  disabled: { opacity: 0.5 },
+});
