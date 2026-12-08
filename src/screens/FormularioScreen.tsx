@@ -26,6 +26,7 @@ export default function FormularioScreen({ navigation, route }: Props) {
   const [comentarios, setComentarios] = useState(comentariosActuales);
   const [fotoBase64, setFotoBase64] = useState(fotoActual);
   const [saving, setSaving] = useState(false);
+  const [guardado, setGuardado] = useState(false);
   const [takingPhoto, setTakingPhoto] = useState(false);
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const ocupado = saving || takingPhoto || pickingPhoto;
@@ -92,7 +93,7 @@ export default function FormularioScreen({ navigation, route }: Props) {
   }
 
   async function handleSave() {
-    if (ocupado) return;
+    if (ocupado || guardado) return;
     if (!titulo.trim() || !calificacion.trim() || !comentarios.trim() || !fotoBase64) {
       Alert.alert('Faltan datos', 'Completa título, calificación, comentarios y fotografía.');
       return;
@@ -122,12 +123,35 @@ export default function FormularioScreen({ navigation, route }: Props) {
           titulo.trim(), numeroCalificacion, comentarios.trim(), fotoBase64, new Date().toISOString(),
         );
       }
-      navigation.goBack();
     } catch {
       Alert.alert('No se pudo guardar', 'Tus cambios siguen en el formulario. Inténtalo nuevamente.');
+      return;
     } finally {
       setSaving(false);
     }
+
+    setGuardado(true);
+  }
+
+  if (guardado) {
+    return (
+      <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.successContent}>
+          <View style={styles.successIcon}>
+            <Ionicons name="checkmark" size={62} color="#FFFFFF" />
+          </View>
+          <Text accessibilityRole="header" style={[styles.title, styles.successText]}>
+            {idEdicion == null ? '¡Tu platillo se agregó con éxito!' : '¡Tu platillo se actualizó con éxito!'}
+          </Text>
+          <Text style={[styles.subtitle, styles.successText]}>
+            «{titulo.trim()}» quedó guardado en tu catálogo. ¡Sigue disfrutando y descubriendo nuevos sabores!
+          </Text>
+          <Pressable accessibilityRole="button" style={styles.button} onPress={() => navigation.goBack()}>
+            <Text style={styles.buttonText}>Volver al catálogo</Text>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -179,6 +203,19 @@ export default function FormularioScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF7ED' },
+  successContent: { flexGrow: 1, justifyContent: 'center', padding: 28 },
+  successIcon: {
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    marginBottom: 24,
+    backgroundColor: '#376748',
+  },
+  successText: { textAlign: 'center' },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   content: { padding: 24, paddingBottom: 40 },
   eyebrow: { color: '#A63C12', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
   title: { color: '#332219', fontSize: 30, fontWeight: '800' },

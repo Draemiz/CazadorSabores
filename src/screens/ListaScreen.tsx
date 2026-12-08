@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Pressable,
@@ -31,6 +30,9 @@ export default function ListaScreen({ navigation }: Props) {
   const [registros, setRegistros] = useState<Registro[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [porEliminar, setPorEliminar] = useState<Registro | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+  const [errorEliminar, setErrorEliminar] = useState(false);
 
   const cargarRegistros = useCallback(async () => {
     setLoading(true);
@@ -67,27 +69,43 @@ export default function ListaScreen({ navigation }: Props) {
     });
   }
 
+  async function eliminarRegistro(id: number) {
+    if (eliminando) return;
+    setEliminando(true);
+    setErrorEliminar(false);
+    try {
+      await db.runAsync('DELETE FROM registros WHERE id = ?', id);
+      setRegistros((actuales) => actuales.filter((registro) => registro.id !== id));
+      await cargarRegistros();
+      setPorEliminar(null);
+    } catch {
+      setErrorEliminar(true);
+    } finally {
+      setEliminando(false);
+    }
+  }
+
   function confirmDelete(item: Registro) {
-    Alert.alert(
-      'Eliminar experiencia',
-      `¿Quieres eliminar “${item.titulo}”?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              try {
-                await db.runAsync('DELETE FROM registros WHERE id = ?', item.id);
-                await cargarRegistros();
-              } catch {
-                Alert.alert('No se pudo eliminar', 'Inténtalo nuevamente.');
-              }
-            })();
-          },
-        },
-      ],
+    setErrorEliminar(false);
+    setPorEliminar(item);
+  }
+
+  if (porEliminar) {
+    return (
+      <SafeAreaView style={[styles.container, styles.confirmacion]}>
+        <Ionicons name="trash-outline" size={56} color="#A63C12" />
+        <Text accessibilityRole="header" style={styles.title}>¿Eliminar este platillo?</Text>
+        <Text style={styles.subtitle}>«{porEliminar.titulo}» se quitará de tu catálogo.</Text>
+        {errorEliminar && <Text accessibilityRole="alert" style={styles.counter}>No se pudo eliminar. Inténtalo nuevamente.</Text>}
+        <View style={styles.confirmacionAcciones}>
+          <Pressable accessibilityRole="button" disabled={eliminando} style={styles.cancelar} onPress={() => setPorEliminar(null)}>
+            <Text style={styles.cancelarTexto}>Cancelar</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={eliminando} style={styles.eliminar} onPress={() => void eliminarRegistro(porEliminar.id)}>
+            <Text style={styles.eliminarTexto}>{eliminando ? 'Eliminando…' : 'Eliminar'}</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -102,6 +120,9 @@ export default function ListaScreen({ navigation }: Props) {
             <Text style={styles.eyebrow}>MI CATÁLOGO OFFLINE</Text>
             <Text style={styles.title}>Sabores encontrados</Text>
             <Text style={styles.subtitle}>Tus platos favoritos, guardados en este teléfono.</Text>
+            {!loading && !error && (
+              <Text style={styles.counter}>Total de platillos registrados: {registros.length}</Text>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -171,9 +192,16 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 110 },
   emptyContent: { flexGrow: 1 },
   header: { marginBottom: 24 },
+  confirmacion: { justifyContent: 'center', alignItems: 'center', padding: 28, gap: 12 },
+  confirmacionAcciones: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 12 },
+  cancelar: { backgroundColor: '#FFEBD1', padding: 16, borderRadius: 16 },
+  cancelarTexto: { color: '#84330F', fontSize: 16, fontWeight: '700' },
+  eliminar: { backgroundColor: '#A42D23', padding: 16, borderRadius: 16 },
+  eliminarTexto: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   eyebrow: { color: '#A63C12', fontSize: 12, fontWeight: '800', letterSpacing: 2 },
   title: { color: '#332219', fontSize: 31, fontWeight: '900', marginTop: 7 },
   subtitle: { color: '#756354', fontSize: 15, lineHeight: 22, marginTop: 7 },
+  counter: { color: '#A63C12', fontSize: 16, fontWeight: '700', marginTop: 12 },
   card: { backgroundColor: '#FFFFFF', borderRadius: 22, marginBottom: 18, overflow: 'hidden', borderWidth: 1, borderColor: '#F0DDCB', elevation: 2, shadowColor: '#6B3017', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   photo: { width: '100%', height: 205, backgroundColor: '#F7E3CF' },
   cardBody: { padding: 18 },
