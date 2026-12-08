@@ -151,7 +151,7 @@ export default function ListaScreen({ navigation }: Props) {
                 <Text style={styles.rating}>{'★'.repeat(item.calificacion)}</Text>
               </View>
               <Text style={styles.comments}>{item.comentarios}</Text>
-              <Text style={styles.date}>{formatDate(item.fecha)}</Text>
+              <Text style={styles.date}>Registrado el: {formatDate(item.fecha)}</Text>
               <View style={styles.actions}>
                 <Pressable
                   style={styles.iconButton}

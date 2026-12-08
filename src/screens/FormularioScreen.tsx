@@ -159,7 +159,7 @@ export default function FormularioScreen({ navigation, route }: Props) {
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.eyebrow}>CAZADOR DE SABORES</Text>
-          <Text style={styles.title}>{idEdicion != null ? 'Editar experiencia' : 'Un nuevo sabor'}</Text>
+          <Text style={styles.title}>{idEdicion != null ? 'Editando Platillo' : 'Nuevo Platillo'}</Text>
           <Text style={styles.subtitle}>Guarda la foto y los detalles de tu descubrimiento gastronómico.</Text>
 
           <Text style={styles.label}>Título</Text>

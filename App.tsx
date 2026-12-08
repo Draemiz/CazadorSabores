@@ -100,7 +100,7 @@ function DatabaseGate() {
           name="Formulario"
           component={FormularioScreen}
           options={({ route }) => ({
-            title: route.params?.id != null ? 'Editar experiencia' : 'Nuevo sabor',
+            title: route.params?.id != null ? 'Editando Platillo' : 'Nuevo Platillo',
           })}
         />
       </Stack.Navigator>
