@@ -192,7 +192,12 @@ export default function FormularioScreen({ navigation, route }: Props) {
           </View>
 
           <Pressable style={[styles.button, ocupado && styles.disabled]} disabled={ocupado} onPress={handleSave} accessibilityRole="button" accessibilityLabel={idEdicion != null ? 'Guardar cambios' : 'Guardar registro'}>
-            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="save-outline" size={28} color="#FFFFFF" />}
+            {saving ? <ActivityIndicator color="#FFFFFF" /> : (
+              <>
+                <Ionicons name="save-outline" size={22} color="#FFFFFF" />
+                <Text style={styles.buttonText}>{idEdicion != null ? 'Guardar cambios' : 'Guardar platillo'}</Text>
+              </>
+            )}
           </Pressable>
           {saving && <Text style={styles.subtitle} accessibilityLiveRegion="polite">Guardando…</Text>}
         </ScrollView>
@@ -202,7 +207,7 @@ export default function FormularioScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFF7ED' },
+  container: { flex: 1, backgroundColor: '#F5F7F0' },
   successContent: { flexGrow: 1, justifyContent: 'center', padding: 28 },
   successIcon: {
     alignSelf: 'center',
@@ -212,21 +217,23 @@ const styles = StyleSheet.create({
     height: 108,
     borderRadius: 54,
     marginBottom: 24,
-    backgroundColor: '#376748',
+    backgroundColor: '#24543D',
+    borderWidth: 8,
+    borderColor: '#D7EF8A',
   },
   successText: { textAlign: 'center' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   content: { padding: 24, paddingBottom: 40 },
-  eyebrow: { color: '#A63C12', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
-  title: { color: '#332219', fontSize: 30, fontWeight: '800' },
-  subtitle: { color: '#756354', marginTop: 8, marginBottom: 16, lineHeight: 22 },
-  label: { color: '#332219', fontWeight: '700', marginBottom: 8, marginTop: 16 },
-  input: { backgroundColor: '#FFFFFF', color: '#332219', borderRadius: 15, padding: 16, fontSize: 16, borderWidth: 1, borderColor: '#E8D5C3' },
+  eyebrow: { color: '#24543D', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
+  title: { color: '#172B22', fontSize: 32, fontWeight: '800' },
+  subtitle: { color: '#506357', marginTop: 8, marginBottom: 16, lineHeight: 22 },
+  label: { color: '#172B22', fontWeight: '700', marginBottom: 8, marginTop: 16 },
+  input: { backgroundColor: '#FFFFFF', color: '#172B22', borderRadius: 18, padding: 16, fontSize: 16, borderWidth: 1, borderColor: '#CBD9CB' },
   comments: { minHeight: 120 },
-  photo: { width: '100%', height: 220, borderRadius: 18 },
+  photo: { width: '100%', height: 220, borderRadius: 24 },
   photoActions: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  photoButton: { flex: 1, minHeight: 76, backgroundColor: '#FFEDD5', padding: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 5 },
-  photoButtonText: { color: '#A63C12', fontWeight: '700' },
-  button: { backgroundColor: '#A63C12', padding: 18, borderRadius: 16, alignItems: 'center', marginTop: 28 },
+  photoButton: { flex: 1, minHeight: 76, backgroundColor: '#FFF0D8', padding: 12, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  photoButtonText: { color: '#A83B14', fontWeight: '700' },
+  button: { backgroundColor: '#A83B14', padding: 18, borderRadius: 28, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 28 },
   disabled: { opacity: 0.5 },
 });

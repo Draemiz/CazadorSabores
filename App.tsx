@@ -29,12 +29,12 @@ const navigationTheme: Theme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    primary: '#A63C12',
-    background: '#FFF7ED',
-    card: '#FFF7ED',
-    text: '#332219',
-    border: '#E8D5C3',
-    notification: '#A63C12',
+    primary: '#24543D',
+    background: '#F5F7F0',
+    card: '#FFFFFF',
+    text: '#172B22',
+    border: '#DEE6D9',
+    notification: '#A83B14',
   },
 };
 
@@ -81,14 +81,15 @@ function DatabaseGate() {
 
   return (
     <NavigationContainer theme={navigationTheme}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <Stack.Navigator
         initialRouteName="Lista"
         screenOptions={{
-          headerStyle: { backgroundColor: '#FFF7ED' },
-          headerTintColor: '#332219',
+          headerStyle: { backgroundColor: '#152E24' },
+          headerTintColor: '#FFFFFF',
+          headerShadowVisible: false,
           headerTitleStyle: { fontWeight: '800' },
-          contentStyle: { backgroundColor: '#FFF7ED' },
+          contentStyle: { backgroundColor: '#F5F7F0' },
         }}
       >
         <Stack.Screen
